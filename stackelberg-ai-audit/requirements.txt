@@ -1,0 +1,7 @@
+# Optional dependencies (the core simulation runs with Python 3.10+ standard library only)
+
+# Cross-check built-in exact LP solver against scipy.optimize.linprog (--verify-scipy)
+scipy>=1.11
+
+# Export learning-curve figures (--plot out.png)
+matplotlib>=3.8

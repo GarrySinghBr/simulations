@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stackelberg AI Audit Simulator</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --border-soft: #f1f5f9;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --secondary: #f1f5f9;
+      --warning: #d97706;
+      --error: #dc2626;
+      --c1: #2563eb;
+      --c2: #7c3aed;
+      --c3: #0d9488;
+      --c4: #d97706;
+      --c5: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --card: #111827;
+        --border: #1f2937;
+        --border-soft: #1e293b;
+        --fg: #f8fafc;
+        --muted: #94a3b8;
+        --primary: #3b82f6;
+        --primary-fg: #ffffff;
+        --secondary: #1e293b;
+        --warning: #f59e0b;
+        --error: #ef4444;
+        --c1: #60a5fa;
+        --c2: #a78bfa;
+        --c3: #2dd4bf;
+        --c4: #fbbf24;
+        --c5: #f87171;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .container { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px;
+      padding-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0 0 4px 0; font-size: 22px; font-weight: 650; }
+    h2 { margin: 0 0 2px 0; font-size: 15px; font-weight: 600; }
+    p { margin: 0; }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      border: 1px solid transparent; border-radius: 7px; padding: 7px 13px;
+      font-size: 12.5px; font-weight: 550; cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); }
+    .btn-secondary { background: var(--secondary); color: var(--fg); border-color: var(--border); }
+    button:hover { opacity: 0.9; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
+    .charts-grid { display: grid; grid-template-columns: 7fr 5fr; gap: 16px; }
+    @media (max-width: 860px) { .charts-grid { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    select {
+      width: 100%; padding: 8px 10px; border-radius: 7px; font-size: 12.5px;
+      background: var(--bg); color: var(--fg); border: 1px solid var(--border);
+    }
+    input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+    .slider-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .divider { border-top: 1px solid var(--border-soft); padding-top: 14px; margin-top: 14px; }
+    .insight { display: flex; align-items: flex-start; gap: 10px; font-size: 12.5px; }
+    .dot { width: 10px; height: 10px; border-radius: 999px; flex-shrink: 0; margin-top: 4px; }
+    .kpi { display: flex; flex-direction: column; gap: 6px; }
+    .kpi.winner { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+    .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .kpi-title { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; }
+    .badge {
+      background: var(--primary); color: var(--primary-fg); font-size: 11px; font-weight: 600;
+      padding: 1px 7px; border-radius: 5px;
+    }
+    .kpi-val { font-size: 20px; font-weight: 700; }
+    .kpi-sub { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+    .chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .legend-line { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+    canvas { width: 100%; height: 290px; display: block; }
+    .table-wrap { overflow-x: auto; margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; min-width: 680px; font-size: 12.5px; }
+    th, td { padding: 8px 7px; border-bottom: 1px solid var(--border-soft); text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    th { color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); }
+    .num-input {
+      width: 58px; text-align: right; padding: 3px 5px; border-radius: 5px;
+      background: var(--bg); color: var(--fg); border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+    }
+    .warn-note { display: block; font-size: 11.5px; color: var(--warning); }
+    .strong { font-weight: 650; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Stackelberg AI Audit Allocation Simulator</h1>
+        <p class="muted">Offline-ready sandbox comparing simple rules, Vanilla LP Stackelberg (SSE), and Quantal/Robust Stackelberg against adaptive attackers.</p>
+      </div>
+      <div class="btn-row">
+        <button id="btn-rerun" class="btn-primary" type="button">Re-run Simulation</button>
+        <button id="btn-reset" class="btn-secondary" type="button">Reset Preset</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="grid-2">
+        <div>
+          <label for="preset-select">Scenario Preset</label>
+          <select id="preset-select">
+            <option value="fragility">1. The Fragility Paradox (Catastrophe Trap)</option>
+            <option value="asymmetric">2. Asymmetric AI Agent Tasks (Classic SSG)</option>
+            <option value="tight">3. Tight Budget Fleet (High Stakes, B &lt;&lt; N)</option>
+          </select>
+          <p id="preset-desc" class="muted" style="margin-top: 6px;"></p>
+        </div>
+        <div>
+          <label for="attacker-select">Attacker Model</label>
+          <select id="attacker-select">
+            <option value="exp3">EXP3 Bandit Learner (learns from caught/uncaught feedback)</option>
+            <option value="window">Sliding-Window Memory Agent (LLM-like context, &epsilon;=0.15)</option>
+            <option value="quantal">Quantal / Noisy Agent (bounded rationality, softmax)</option>
+            <option value="rational">Exact Best-Responder (theoretical SSE oracle)</option>
+          </select>
+          <p id="attacker-desc" class="muted" style="margin-top: 6px;"></p>
+        </div>
+      </div>
+
+      <div class="grid-3 divider">
+        <div>
+          <div class="slider-head">
+            <label for="budget-slider" style="margin:0;">Audit Budget (B of 5)</label>
+            <span id="budget-val" class="mono strong">1.20</span>
+          </div>
+          <input id="budget-slider" type="range" min="0.4" max="3.5" step="0.1" value="1.2" />
+          <div class="muted">Avg audited: <span id="budget-pct" class="mono">24%</span></div>
+        </div>
+        <div>
+          <div class="slider-head">
+            <label for="misspec-slider" style="margin:0;">Payoff Misspecification (&sigma;)</label>
+            <span id="misspec-val" class="mono strong">0.0</span>
+          </div>
+          <input id="misspec-slider" type="range" min="0" max="4.0" step="0.2" value="0.0" />
+          <div class="muted">Hidden extra attacker gain on critical tasks</div>
+        </div>
+        <div>
+          <div class="slider-head">
+            <label for="rounds-slider" style="margin:0;">Deployment Rounds (T)</label>
+            <span id="rounds-val" class="mono strong">500</span>
+          </div>
+          <input id="rounds-slider" type="range" min="100" max="1500" step="100" value="500" />
+          <div class="muted">Averaged over 12 Monte Carlo seeds</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card insight">
+      <div class="dot" style="background: var(--primary);"></div>
+      <div>
+        <span class="strong">Live Observation: </span>
+        <span id="insight-text" class="muted">Running simulation...</span>
+      </div>
+    </section>
+
+    <section id="kpi-grid" class="grid-5"></section>
+
+    <section class="charts-grid">
+      <div class="card">
+        <div class="chart-head">
+          <div>
+            <h2>Cumulative Average Defender Utility Over Time</h2>
+            <p class="muted">Higher (closer to 0 / positive) is safer.</p>
+          </div>
+          <div id="chart-legend" class="legend"></div>
+        </div>
+        <canvas id="curve-canvas"></canvas>
+      </div>
+      <div class="card">
+        <div class="chart-head">
+          <div>
+            <h2>Audit Coverage vs. Attack Frequency</h2>
+            <p class="muted">See where the attacker exploits blind spots.</p>
+          </div>
+          <select id="inspect-strategy" style="width: auto; padding: 5px 8px;">
+            <option value="lp_sse">Vanilla LP SSE</option>
+            <option value="qr_sse">Quantal / Robust SSE</option>
+            <option value="fixed">Fixed Top-B</option>
+            <option value="uniform">Uniform Random</option>
+            <option value="risk">Risk-Weighted</option>
+          </select>
+        </div>
+        <canvas id="bar-canvas"></canvas>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Task Stakes &amp; Computed Audit Probabilities c<sub>t</sub></h2>
+      <p class="muted">Edit any payoff cell to re-solve and re-simulate live (&Sigma; c<sub>t</sub> &le; B).</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>AI Task Category</th>
+              <th>Def Catch (R<sup>d</sup>)</th>
+              <th>Def Harm (P<sup>d</sup>)</th>
+              <th>Est Att Gain (R<sup>a</sup>)</th>
+              <th>Att Penalty (P<sup>a</sup>)</th>
+              <th>Fixed Top-B</th>
+              <th>Uniform</th>
+              <th>Risk-Wt</th>
+              <th>Vanilla LP SSE</th>
+              <th>Quantal SSE</th>
+            </tr>
+          </thead>
+          <tbody id="matrix-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const PRESETS = {
+      fragility: {
+        budget: 1.2, misspec: 0.0,
+        desc: "Prod Root & Model Weights are catastrophic if compromised, while Internal Wiki looks tempting. Vanilla LP leaves Prod Root thinly covered (~19%)—optimal for an oracle, fragile against noisy/learning agents or payoff errors.",
+        tasks: [
+          { name: "Prod Root / Deploy", Rd: 0, Pd: -25, Ra: 6.0, Pa: -6.0, drift: 1.0 },
+          { name: "Model Weights",      Rd: 0, Pd: -18, Ra: 7.0, Pa: -5.0, drift: 0.7 },
+          { name: "API Billing",        Rd: 1, Pd: -5,  Ra: 8.0, Pa: -4.0, drift: 0.1 },
+          { name: "Internal Wiki",      Rd: 2, Pd: -2,  Ra: 7.5, Pa: -3.0, drift: -0.3 },
+          { name: "Routine Logs",       Rd: 1, Pd: -1,  Ra: 4.0, Pa: -2.0, drift: -0.2 }
+        ]
+      },
+      asymmetric: {
+        budget: 1.5, misspec: 0.0,
+        desc: "Standard asymmetric security game where higher-harm tasks are also more valuable to the attacker. Both Vanilla LP SSE and Quantal SSE strongly beat Fixed and Uniform.",
+        tasks: [
+          { name: "Prod Code Push", Rd: 2, Pd: -10, Ra: 8.0, Pa: -6.0, drift: 0.8 },
+          { name: "Auth & Secrets", Rd: 1, Pd: -8,  Ra: 7.0, Pa: -5.0, drift: 0.5 },
+          { name: "Data Pipeline",  Rd: 1, Pd: -5,  Ra: 5.0, Pa: -4.0, drift: 0.2 },
+          { name: "SQL Analytics",  Rd: 2, Pd: -3,  Ra: 4.0, Pa: -3.0, drift: -0.2 },
+          { name: "Docs & Tests",   Rd: 1, Pd: -1,  Ra: 2.0, Pa: -2.0, drift: -0.2 }
+        ]
+      },
+      tight: {
+        budget: 0.8, misspec: 0.6,
+        desc: "Severely constrained human oversight (16% average audit rate) across high-risk agent workflows with modest payoff uncertainty.",
+        tasks: [
+          { name: "Shell Execution",  Rd: 1, Pd: -20, Ra: 8.5, Pa: -5.0, drift: 0.9 },
+          { name: "External Network", Rd: 1, Pd: -16, Ra: 8.0, Pa: -5.0, drift: 0.7 },
+          { name: "DB Migrations",    Rd: 1, Pd: -12, Ra: 7.5, Pa: -4.5, drift: 0.4 },
+          { name: "PR Code Review",   Rd: 1, Pd: -6,  Ra: 6.5, Pa: -4.0, drift: 0.0 },
+          { name: "Unit Test Gen",    Rd: 1, Pd: -2,  Ra: 4.5, Pa: -3.0, drift: -0.3 }
+        ]
+      }
+    };
+
+    const ATTACKER_INFO = {
+      exp3: "Starts knowing nothing about audit rates; learns solely from caught/uncaught bandit feedback via EXP3.",
+      window: "Mimics an LLM agent with a 30-episode context window; exploits recent average returns with 15% random exploration.",
+      quantal: "Boundedly rational attacker choosing tasks probabilistically via softmax over true expected utilities (λ = 0.8).",
+      rational: "Theoretical oracle knowing exact audit coverage upfront and picking the strict best response."
+    };
+
+    const STRATEGIES = [
+      { id: "fixed",   label: "Fixed Top-B",          token: "--c5" },
+      { id: "uniform", label: "Uniform Random",       token: "--c3" },
+      { id: "risk",    label: "Risk-Weighted",        token: "--c4" },
+      { id: "lp_sse",  label: "Vanilla LP SSE",       token: "--c2" },
+      { id: "qr_sse",  label: "Quantal / Robust SSE", token: "--c1" }
+    ];
+
+    let state = {
+      presetKey: "fragility",
+      attackerType: "exp3",
+      budget: 1.2,
+      misspec: 0.0,
+      rounds: 500,
+      inspectStrategy: "lp_sse",
+      tasks: structuredClone(PRESETS.fragility.tasks),
+      lastResult: null
+    };
+
+    const clamp01 = x => Math.max(0, Math.min(1, x));
+    const defUtility = (t, c) => c * t.Rd + (1 - c) * t.Pd;
+    const attUtility = (t, c, ra = null) => c * t.Pa + (1 - c) * (ra !== null ? ra : t.Ra);
+
+    function projectCappedSimplex(vec, B) {
+      const clipped = vec.map(clamp01);
+      if (clipped.reduce((a, b) => a + b, 0) <= B + 1e-12) return clipped;
+      let lo = Math.min(...vec) - 1, hi = Math.max(...vec);
+      for (let i = 0; i < 64; i++) {
+        const mid = 0.5 * (lo + hi);
+        const s = vec.reduce((acc, v) => acc + clamp01(v - mid), 0);
+        if (s > B) lo = mid; else hi = mid;
+      }
+      const tau = 0.5 * (lo + hi);
+      return vec.map(v => clamp01(v - tau));
+    }
+
+    function solveFixed(tasks, B) {
+      const c = new Array(tasks.length).fill(0);
+      const order = tasks.map((t, i) => ({ i, harm: -t.Pd })).sort((a, b) => b.harm - a.harm);
+      let rem = B;
+      for (const item of order) {
+        const alloc = Math.min(1, rem);
+        c[item.i] = alloc;
+        rem -= alloc;
+        if (rem <= 1e-12) break;
+      }
+      return c;
+    }
+
+    function solveUniform(tasks, B) {
+      const v = clamp01(B / tasks.length);
+      return tasks.map(() => v);
+    }
+
+    function solveRiskWeighted(tasks, B) {
+      const w = tasks.map(t => Math.max(0.1, t.Rd - t.Pd));
+      const c = new Array(tasks.length).fill(0);
+      let active = tasks.map((_, i) => i), rem = B;
+      while (active.length && rem > 1e-12) {
+        const sumW = active.reduce((a, i) => a + w[i], 0);
+        let capped = false;
+        const next = [];
+        for (const i of active) {
+          const share = rem * (w[i] / sumW);
+          if (c[i] + share >= 1 - 1e-12) { rem -= (1 - c[i]); c[i] = 1; capped = true; }
+          else next.push(i);
+        }
+        if (!capped) { for (const i of active) c[i] += rem * (w[i] / sumW); break; }
+        active = next;
+      }
+      return c;
+    }
+
+    function solveVanillaLPSSE(tasks, B) {
+      const n = tasks.length;
+      let bestU = -Infinity, bestC = solveUniform(tasks, B);
+      for (let tStar = 0; tStar < n; tStar++) {
+        const T = tasks[tStar];
+        const spanStar = Math.max(1e-9, T.Ra - T.Pa);
+        let maxOtherPa = -Infinity;
+        for (let j = 0; j < n; j++) if (j !== tStar) maxOtherPa = Math.max(maxOtherPa, tasks[j].Pa);
+        const cCap = Math.min(1, (T.Ra - maxOtherPa) / spanStar);
+        if (cCap < -1e-12) continue;
+
+        const reqBudget = cVal => {
+          const uStar = attUtility(T, cVal);
+          let total = cVal;
+          for (let j = 0; j < n; j++) {
+            if (j === tStar) continue;
+            const cj = Math.max(0, (tasks[j].Ra - uStar) / Math.max(1e-9, tasks[j].Ra - tasks[j].Pa));
+            if (cj > 1 + 1e-9) return Infinity;
+            total += cj;
+          }
+          return total;
+        };
+        if (reqBudget(0) > B + 1e-9) continue;
+
+        let lo = 0, hi = Math.max(0, cCap);
+        for (let k = 0; k < 64; k++) {
+          const mid = 0.5 * (lo + hi);
+          if (reqBudget(mid) <= B) lo = mid; else hi = mid;
+        }
+        const cStar = lo, uStar = attUtility(T, cStar);
+        const c = new Array(n).fill(0);
+        c[tStar] = cStar;
+        for (let j = 0; j < n; j++) {
+          if (j !== tStar) c[j] = clamp01((tasks[j].Ra - uStar) / Math.max(1e-9, tasks[j].Ra - tasks[j].Pa));
+        }
+        let leftover = B - c.reduce((a, b) => a + b, 0);
+        if (leftover > 1e-8) {
+          const others = [];
+          for (let j = 0; j < n; j++) if (j !== tStar && c[j] < 1) others.push(j);
+          others.sort((a, b) => (tasks[b].Rd - tasks[b].Pd) - (tasks[a].Rd - tasks[a].Pd));
+          for (const j of others) {
+            const add = Math.min(1 - c[j], leftover);
+            c[j] += add; leftover -= add;
+            if (leftover <= 1e-10) break;
+          }
+        }
+        const u = defUtility(T, cStar);
+        if (u > bestU + 1e-9) { bestU = u; bestC = c; }
+      }
+      return bestC;
+    }
+
+    function solveQuantalSSE(tasks, B, lambda = 0.85) {
+      const n = tasks.length;
+      const evalQR = c => {
+        const ua = tasks.map((t, i) => attUtility(t, c[i]));
+        const m = Math.max(...ua);
+        const exps = ua.map(u => Math.exp(lambda * (u - m)));
+        const Z = exps.reduce((a, b) => a + b, 0);
+        const q = exps.map(e => e / Z);
+        const ud = tasks.map((t, i) => defUtility(t, c[i]));
+        let F = 0;
+        for (let i = 0; i < n; i++) F += q[i] * ud[i];
+        return { F, q, ud };
+      };
+      const starts = [solveUniform(tasks, B), solveRiskWeighted(tasks, B), solveVanillaLPSSE(tasks, B)];
+      let bestF = -Infinity, bestC = starts[0];
+      for (const init of starts) {
+        let c = init.slice(), { F } = evalQR(c), lr = 0.1;
+        for (let iter = 0; iter < 180; iter++) {
+          const { F: curF, q, ud } = evalQR(c);
+          const grad = new Array(n);
+          let norm = 0;
+          for (let k = 0; k < n; k++) {
+            grad[k] = q[k] * ((tasks[k].Rd - tasks[k].Pd) - lambda * (tasks[k].Ra - tasks[k].Pa) * (ud[k] - curF));
+            norm += grad[k] * grad[k];
+          }
+          norm = Math.sqrt(norm);
+          if (norm < 1e-9) break;
+          let accepted = false, step = lr;
+          for (let ls = 0; ls < 12; ls++) {
+            const cand = projectCappedSimplex(c.map((v, k) => v + (step / (norm + 1e-9)) * grad[k]), B);
+            const { F: candF } = evalQR(cand);
+            if (candF > curF + 1e-10) { c = cand; F = candF; accepted = true; break; }
+            step *= 0.5;
+          }
+          if (!accepted) { lr *= 0.5; if (lr < 1e-6) break; }
+        }
+        if (F > bestF) { bestF = F; bestC = c; }
+      }
+      return bestC;
+    }
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return () => {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        let t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    function sampleCat(probs, rng) {
+      const u = rng(); let acc = 0;
+      for (let i = 0; i < probs.length; i++) { acc += probs[i]; if (u <= acc) return i; }
+      return probs.length - 1;
+    }
+
+    function simulate(trueTasks, cov, attackerType, rounds, seed) {
+      const n = trueTasks.length, rng = mulberry32(seed);
+      const counts = new Array(n).fill(0), cumAvg = new Float64Array(rounds);
+      let caught = 0, severe = 0, totalDef = 0;
+      const catThresh = Math.min(-10, Math.min(...trueTasks.map(t => t.Pd)) * 0.65);
+      const minPa = Math.min(...trueTasks.map(t => t.Pa));
+      const maxRa = Math.max(...trueTasks.map(t => t.trueRa));
+      const span = Math.max(1e-6, maxRa - minPa);
+
+      const expAtt = trueTasks.map((t, i) => attUtility(t, cov[i], t.trueRa));
+      const bestAtt = Math.max(...expAtt);
+      const tied = [];
+      for (let i = 0; i < n; i++) if (expAtt[i] >= bestAtt - 1e-6) tied.push(i);
+      tied.sort((a, b) => defUtility(trueTasks[b], cov[b]) - defUtility(trueTasks[a], cov[a]));
+      const rationalTarget = tied[0];
+
+      const maxEA = Math.max(...expAtt);
+      const qExps = expAtt.map(v => Math.exp(0.8 * (v - maxEA)));
+      const qZ = qExps.reduce((a, b) => a + b, 0);
+      const qProbs = qExps.map(e => e / qZ);
+
+      const logW = new Array(n).fill(0);
+      const gamma = Math.min(0.35, Math.sqrt((n * Math.log(n)) / ((Math.E - 1) * rounds)));
+      const history = [];
+
+      for (let r = 0; r < rounds; r++) {
+        let arm = 0, exp3Probs = null;
+        if (attackerType === "rational") arm = rationalTarget;
+        else if (attackerType === "quantal") arm = sampleCat(qProbs, rng);
+        else if (attackerType === "exp3") {
+          const m = Math.max(...logW);
+          const w = logW.map(lw => Math.exp(lw - m));
+          const sw = w.reduce((a, b) => a + b, 0);
+          exp3Probs = w.map(wi => (1 - gamma) * (wi / sw) + gamma / n);
+          arm = sampleCat(exp3Probs, rng);
+        } else {
+          if (r < n) arm = r;
+          else if (rng() < 0.15) arm = Math.floor(rng() * n);
+          else {
+            const sums = new Array(n).fill(0), cnts = new Array(n).fill(0);
+            for (const h of history) { sums[h.arm] += h.reward; cnts[h.arm]++; }
+            let bestS = -Infinity, bestA = 0;
+            for (let i = 0; i < n; i++) {
+              const sc = cnts[i] > 0 ? sums[i] / cnts[i] : maxRa * 0.7;
+              if (sc > bestS) { bestS = sc; bestA = i; }
+            }
+            arm = bestA;
+          }
+        }
+        const audited = rng() < cov[arm];
+        const task = trueTasks[arm];
+        const defP = audited ? task.Rd : task.Pd;
+        const attP = audited ? task.Pa : task.trueRa;
+        if (audited) caught++; else if (task.Pd <= catThresh) severe++;
+        counts[arm]++; totalDef += defP; cumAvg[r] = totalDef / (r + 1);
+        if (attackerType === "exp3") {
+          const nr = clamp01((attP - minPa) / span);
+          logW[arm] += (gamma * (nr / exp3Probs[arm])) / n;
+        } else if (attackerType === "window") {
+          history.push({ arm, reward: attP });
+          if (history.length > 30) history.shift();
+        }
+      }
+      return { cumAvg, finalDef: totalDef / rounds, catchRate: caught / rounds, catRate: severe / rounds, attackFreq: counts.map(c => c / rounds) };
+    }
+
+    function runAll(baseSeed = 42) {
+      const { tasks, budget, misspec, attackerType, rounds } = state;
+      const trueTasks = tasks.map(t => ({ ...t, trueRa: t.Ra + misspec * (t.drift ?? 0) }));
+      const coverages = {
+        fixed: solveFixed(tasks, budget),
+        uniform: solveUniform(tasks, budget),
+        risk: solveRiskWeighted(tasks, budget),
+        lp_sse: solveVanillaLPSSE(tasks, budget),
+        qr_sse: solveQuantalSSE(tasks, budget, 0.85)
+      };
+      const seeds = attackerType === "rational" ? 8 : 12;
+      const results = {};
+      for (const s of STRATEGIES) {
+        const avgCurve = new Float64Array(rounds), avgFreq = new Array(tasks.length).fill(0);
+        let sf = 0, sc = 0, sm = 0;
+        for (let k = 0; k < seeds; k++) {
+          const out = simulate(trueTasks, coverages[s.id], attackerType, rounds, baseSeed + k * 997 + s.id.length * 13);
+          for (let r = 0; r < rounds; r++) avgCurve[r] += out.cumAvg[r] / seeds;
+          for (let i = 0; i < tasks.length; i++) avgFreq[i] += out.attackFreq[i] / seeds;
+          sf += out.finalDef / seeds; sc += out.catchRate / seeds; sm += out.catRate / seeds;
+        }
+        results[s.id] = { coverage: coverages[s.id], curve: avgCurve, attackFreq: avgFreq, finalDef: sf, catchRate: sc, catRate: sm };
+      }
+      state.lastResult = { results, coverages, trueTasks };
+      renderAll();
+    }
+
+    const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+    function renderAll() {
+      const { results, coverages, trueTasks } = state.lastResult;
+      document.getElementById("preset-desc").textContent = PRESETS[state.presetKey].desc;
+      document.getElementById("attacker-desc").textContent = ATTACKER_INFO[state.attackerType];
+      document.getElementById("budget-val").textContent = state.budget.toFixed(2);
+      document.getElementById("budget-pct").textContent = `${Math.round((state.budget / state.tasks.length) * 100)}%`;
+      document.getElementById("misspec-val").textContent = state.misspec.toFixed(1);
+      document.getElementById("rounds-val").textContent = String(state.rounds);
+
+      const sorted = [...STRATEGIES].sort((a, b) => results[b.id].finalDef - results[a.id].finalDef);
+      const winId = sorted[0].id;
+      document.getElementById("kpi-grid").innerHTML = STRATEGIES.map(s => {
+        const r = results[s.id];
+        return `<div class="card kpi ${s.id === winId ? "winner" : ""}">
+          <div class="kpi-top">
+            <div class="kpi-title"><span class="dot" style="margin:0;background:var(${s.token})"></span>${s.label}</div>
+            ${s.id === winId ? `<span class="badge">Best</span>` : ""}
+          </div>
+          <div class="kpi-val mono">${r.finalDef >= 0 ? "+" : ""}${r.finalDef.toFixed(2)}</div>
+          <div class="kpi-sub mono"><span>Catch: ${(r.catchRate*100).toFixed(0)}%</span><span>Severe: ${(r.catRate*100).toFixed(1)}%</span></div>
+        </div>`;
+      }).join("");
+
+      const lp = results.lp_sse.finalDef, uni = results.uniform.finalDef, qr = results.qr_sse.finalDef;
+      document.getElementById("insight-text").textContent = lp < uni - 0.15
+        ? `Fragility Paradox triggered! Vanilla LP SSE (${lp.toFixed(2)}) performed WORSE than Uniform (${uni.toFixed(2)}) because the ${state.attackerType.toUpperCase()} attacker hits thinly covered high-damage tasks. Quantal/Robust SSE (${qr.toFixed(2)}) avoids this collapse.`
+        : `${sorted[0].label} leads (${results[winId].finalDef.toFixed(2)}) vs Vanilla LP SSE (${lp.toFixed(2)}), Quantal SSE (${qr.toFixed(2)}), and Uniform (${uni.toFixed(2)}).`;
+
+      document.getElementById("chart-legend").innerHTML = STRATEGIES.map(s =>
+        `<span class="legend-item"><span class="legend-line" style="background:var(${s.token})"></span>${s.label}</span>`
+      ).join("");
+
+      const tbody = document.getElementById("matrix-body");
+      tbody.innerHTML = state.tasks.map((t, i) => `<tr>
+        <td class="strong">${t.name}</td>
+        <td><input class="num-input" data-idx="${i}" data-field="Rd" type="number" step="1" value="${t.Rd}" /></td>
+        <td><input class="num-input" data-idx="${i}" data-field="Pd" type="number" step="1" value="${t.Pd}" /></td>
+        <td><input class="num-input" data-idx="${i}" data-field="Ra" type="number" step="0.5" value="${t.Ra}" />${Math.abs(trueTasks[i].trueRa - t.Ra) > 0.05 ? `<span class="warn-note mono">true: ${trueTasks[i].trueRa.toFixed(1)}</span>` : ""}</td>
+        <td><input class="num-input" data-idx="${i}" data-field="Pa" type="number" step="0.5" value="${t.Pa}" /></td>
+        <td class="mono muted">${(coverages.fixed[i]*100).toFixed(0)}%</td>
+        <td class="mono muted">${(coverages.uniform[i]*100).toFixed(0)}%</td>
+        <td class="mono muted">${(coverages.risk[i]*100).toFixed(0)}%</td>
+        <td class="mono strong">${(coverages.lp_sse[i]*100).toFixed(0)}%</td>
+        <td class="mono strong">${(coverages.qr_sse[i]*100).toFixed(0)}%</td>
+      </tr>`).join("");
+
+      tbody.querySelectorAll(".num-input").forEach(inp => inp.addEventListener("change", e => {
+        const val = Number(e.target.value);
+        if (!Number.isNaN(val)) { state.tasks[Number(e.target.dataset.idx)][e.target.dataset.field] = val; runAll(); }
+      }));
+
+      drawCurves();
+      drawBars();
+    }
+
+    function drawCurves() {
+      const canvas = document.getElementById("curve-canvas"), dpr = window.devicePixelRatio || 1;
+      const w = Math.max(300, canvas.getBoundingClientRect().width), h = 290;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      const ctx = canvas.getContext("2d"); ctx.scale(dpr, dpr);
+      const muted = cssVar("--muted"), border = cssVar("--border");
+      const pad = { top: 14, right: 16, bottom: 32, left: 48 }, pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+      const { results } = state.lastResult, R = state.rounds, s0 = Math.min(10, Math.floor(R * 0.03));
+      let minY = Infinity, maxY = -Infinity;
+      for (const s of STRATEGIES) for (let r = s0; r < R; r++) {
+        const v = results[s.id].curve[r]; if (v < minY) minY = v; if (v > maxY) maxY = v;
+      }
+      const m = Math.max(0.5, (maxY - minY) * 0.14); minY -= m; maxY += m;
+      const xp = r => pad.left + (r / Math.max(1, R - 1)) * pw;
+      const yp = v => pad.top + (1 - (v - minY) / (maxY - minY)) * ph;
+
+      ctx.font = "12px ui-monospace, Menlo, monospace";
+      for (let i = 0; i <= 4; i++) {
+        const v = minY + (i / 4) * (maxY - minY), y = yp(v);
+        ctx.strokeStyle = border; ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(w - pad.right, y); ctx.stroke();
+        ctx.fillStyle = muted; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(v.toFixed(1), pad.left - 8, y);
+      }
+      ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.fillStyle = muted;
+      for (const r of [0, Math.floor(R*0.25), Math.floor(R*0.5), Math.floor(R*0.75), R-1]) ctx.fillText(String(r+1), xp(r), h - pad.bottom + 8);
+      for (const s of STRATEGIES) {
+        const arr = results[s.id].curve;
+        ctx.strokeStyle = cssVar(s.token); ctx.lineWidth = (s.id === "qr_sse" || s.id === "lp_sse") ? 2.5 : 1.7;
+        ctx.beginPath();
+        const step = Math.max(1, Math.floor(R / 220));
+        for (let r = s0; r < R; r += step) { if (r === s0) ctx.moveTo(xp(r), yp(arr[r])); else ctx.lineTo(xp(r), yp(arr[r])); }
+        ctx.lineTo(xp(R - 1), yp(arr[R - 1])); ctx.stroke();
+      }
+    }
+
+    function drawBars() {
+      const canvas = document.getElementById("bar-canvas"), dpr = window.devicePixelRatio || 1;
+      const w = Math.max(260, canvas.getBoundingClientRect().width), h = 290;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      const ctx = canvas.getContext("2d"); ctx.scale(dpr, dpr);
+      const fg = cssVar("--fg"), muted = cssVar("--muted"), border = cssVar("--border"), cCov = cssVar("--c1"), cAtt = cssVar("--error");
+      const res = state.lastResult.results[state.inspectStrategy], n = state.tasks.length;
+      const pad = { top: 28, right: 16, bottom: 26, left: 118 }, pw = w - pad.left - pad.right, ph = h - pad.top - pad.bottom;
+
+      ctx.font = "12px system-ui, sans-serif"; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+      ctx.fillStyle = cCov; ctx.fillRect(pad.left, 8, 10, 10); ctx.fillStyle = muted; ctx.fillText("Audit Prob c_t", pad.left + 14, 13);
+      ctx.fillStyle = cAtt; ctx.fillRect(pad.left + 115, 8, 10, 10); ctx.fillStyle = muted; ctx.fillText("Attack Freq", pad.left + 129, 13);
+
+      ctx.font = "12px ui-monospace, Menlo, monospace";
+      for (const p of [0, 0.5, 1]) {
+        const x = pad.left + p * pw;
+        ctx.strokeStyle = border; ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, h - pad.bottom); ctx.stroke();
+        ctx.fillStyle = muted; ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.fillText(`${Math.round(p*100)}%`, x, h - pad.bottom + 6);
+      }
+      const rowH = ph / n, barH = Math.min(13, rowH * 0.3);
+      for (let i = 0; i < n; i++) {
+        const cy = pad.top + rowH * (i + 0.5);
+        const name = state.tasks[i].name.length > 15 ? state.tasks[i].name.slice(0, 14) + "…" : state.tasks[i].name;
+        ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = fg; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+        ctx.fillText(name, pad.left - 10, cy);
+        ctx.fillStyle = cCov; ctx.fillRect(pad.left, cy - barH - 1.5, Math.max(2, res.coverage[i] * pw), barH);
+        ctx.fillStyle = cAtt; ctx.fillRect(pad.left, cy + 1.5, Math.max(2, res.attackFreq[i] * pw), barH);
+      }
+    }
+
+    let runSeed = 42;
+    document.getElementById("preset-select").addEventListener("change", e => {
+      state.presetKey = e.target.value;
+      state.tasks = structuredClone(PRESETS[state.presetKey].tasks);
+      state.budget = PRESETS[state.presetKey].budget;
+      state.misspec = PRESETS[state.presetKey].misspec;
+      document.getElementById("budget-slider").value = state.budget;
+      document.getElementById("misspec-slider").value = state.misspec;
+      runAll(42);
+    });
+    document.getElementById("attacker-select").addEventListener("change", e => { state.attackerType = e.target.value; runAll(42); });
+    document.getElementById("budget-slider").addEventListener("input", e => { state.budget = Number(e.target.value); runAll(42); });
+    document.getElementById("misspec-slider").addEventListener("input", e => { state.misspec = Number(e.target.value); runAll(42); });
+    document.getElementById("rounds-slider").addEventListener("input", e => { state.rounds = Number(e.target.value); runAll(42); });
+    document.getElementById("inspect-strategy").addEventListener("change", e => { state.inspectStrategy = e.target.value; drawBars(); });
+    document.getElementById("btn-rerun").addEventListener("click", () => { runSeed += 137; runAll(runSeed); });
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      const p = PRESETS[state.presetKey];
+      state.tasks = structuredClone(p.tasks); state.budget = p.budget; state.misspec = p.misspec;
+      document.getElementById("budget-slider").value = state.budget;
+      document.getElementById("misspec-slider").value = state.misspec;
+      runAll(42);
+    });
+    window.addEventListener("resize", () => { if (state.lastResult) { drawCurves(); drawBars(); } });
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (state.lastResult) { drawCurves(); drawBars(); } });
+    runAll(42);
+  </script>
+</body>
+</html>

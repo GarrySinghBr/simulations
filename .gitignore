@@ -1,0 +1,22 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+*.egg-info/
+
+# Simulation run outputs (keep code clean; commit specific figures intentionally)
+outputs/
+*.csv
+*.png
+*.pdf
+
+# Secrets / API keys
+.env
+.env.local
